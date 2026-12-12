@@ -21,6 +21,8 @@ export class AudioEngine {
     this.osc2 = null;
     this.gainFunc = null;
     this.phaseDelay = null;
+    this.dcOffsetNode = null;
+    this.dutyWave = null;
 
     // Analysis
     this.analyser1 = null;
@@ -68,7 +70,11 @@ export class AudioEngine {
     // Monitor / master
     this.monitorGain = this.ctx.createGain();
     this.monitorGain.gain.value = state.audio.monitorVolume * (state.audio.muted ? 0 : 1);
-    this.monitorGain.connect(this.ctx.destination);
+    // Power gate — hard-mutes the whole instrument when the scope is OFF
+    this.powerGain = this.ctx.createGain();
+    this.powerGain.gain.value = state.power ? 1 : 0;
+    this.monitorGain.connect(this.powerGain);
+    this.powerGain.connect(this.ctx.destination);
 
     // Function generator chain
     this.gainFunc = this.ctx.createGain();
@@ -76,6 +82,11 @@ export class AudioEngine {
 
     this.phaseDelay = this.ctx.createDelay(0.05);
     this.phaseDelay.delayTime.value = 0;
+
+    // DC offset for function generator
+    this.dcOffsetNode = this.ctx.createConstantSource();
+    this.dcOffsetNode.offset.value = state.funcGen.dcOffset;
+    this.dcOffsetNode.start();
 
     // Split func into CH1 / CH2 paths
     this.osc1 = this.ctx.createOscillator();
@@ -92,6 +103,8 @@ export class AudioEngine {
     this.osc2.connect(this.phaseDelay);
     this.phaseDelay.connect(funcMerge, 0, 1);
     funcMerge.connect(this.gainFunc);
+    this.dcOffsetNode.connect(funcMerge, 0, 0);
+    this.dcOffsetNode.connect(funcMerge, 0, 1);
 
     // File / audio input path
     this.gainFile = this.ctx.createGain();
@@ -187,6 +200,53 @@ export class AudioEngine {
     return this.ready && this.ctx && this.ctx.state === 'running';
   }
 
+  /** Power the instrument on/off — cuts all audio when off */
+  setPowered(on) {
+    state.power = !!on;
+    if (!this.ctx) return;
+
+    const t = this.ctx.currentTime;
+
+    if (this.powerGain) {
+      this.powerGain.gain.cancelScheduledValues(t);
+      this.powerGain.gain.value = on ? 1 : 0;
+    }
+
+    if (!on) {
+      // Silence function generator and CAL, pause any file transport
+      if (this.gainFunc) {
+        this.gainFunc.gain.cancelScheduledValues(t);
+        this.gainFunc.gain.value = 0;
+      }
+      if (this.calGain) {
+        this.calGain.gain.cancelScheduledValues(t);
+        this.calGain.gain.value = 0;
+      }
+      if (state.audio.playing) {
+        this._resumeFileAfterPower = true;
+        this.pause();
+      } else {
+        this._resumeFileAfterPower = false;
+      }
+    } else {
+      // Restore function generator / CAL / transport
+      if (this.gainFunc) {
+        this.gainFunc.gain.cancelScheduledValues(t);
+        this.gainFunc.gain.value = state.funcGen.enabled ? state.funcGen.amplitude : 0;
+      }
+      if (this.calGain) {
+        // CAL is momentary; leave off unless user re-engages
+        this.calGain.gain.value = 0;
+      }
+      if (this._resumeFileAfterPower && this.fileBuffer) {
+        this._resumeFileAfterPower = false;
+        this.play();
+      }
+    }
+
+    notify('power', on);
+  }
+
   /* ---------- Function generator ---------- */
 
   setFuncEnabled(on) {
@@ -199,8 +259,46 @@ export class AudioEngine {
   setFuncWaveform(type) {
     state.funcGen.waveform = type;
     if (!this.osc1) return;
+    if (type === 'square' && Math.abs(state.funcGen.duty - 0.5) > 0.01) {
+      this._applyDutyWave();
+      return;
+    }
     this.osc1.type = type;
     this.osc2.type = type;
+  }
+
+  _applyDutyWave() {
+    if (!this.ctx || !this.osc1) return;
+    const duty = Math.min(Math.max(state.funcGen.duty, 0.05), 0.95);
+    const n = 40;
+    const real = new Float32Array(n);
+    const imag = new Float32Array(n);
+    for (let k = 1; k < n; k++) {
+      imag[k] = (2 / (k * Math.PI)) * Math.sin(Math.PI * k * duty);
+    }
+    const wave = this.ctx.createPeriodicWave(real, imag, { disableNormalization: false });
+    this.osc1.setPeriodicWave(wave);
+    this.osc2.setPeriodicWave(wave);
+    state.funcGen.waveform = 'square';
+  }
+
+  setFuncDuty(d) {
+    state.funcGen.duty = d;
+    if (!this.osc1) return;
+    if (state.funcGen.waveform === 'square') {
+      if (Math.abs(d - 0.5) > 0.01) this._applyDutyWave();
+      else {
+        this.osc1.type = 'square';
+        this.osc2.type = 'square';
+      }
+    }
+  }
+
+  setFuncDcOffset(v) {
+    state.funcGen.dcOffset = v;
+    if (!this.dcOffsetNode) return;
+    this.dcOffsetNode.offset.cancelScheduledValues(this.ctx.currentTime);
+    this.dcOffsetNode.offset.value = v;
   }
 
   setFuncFrequency(hz) {
@@ -278,7 +376,8 @@ export class AudioEngine {
     this.fileSource = this.ctx.createBufferSource();
     this.fileSource.buffer = this.fileBuffer;
     this.fileSource.connect(this.gainFile);
-    this.fileSource.loop = false;
+    this.fileSource.loop = state.audio.loop;
+    this.fileSource.playbackRate.value = state.audio.playbackRate;
 
     const offset = Math.min(state.audio.currentTime || 0, this.fileBuffer.duration - 0.01);
     this.fileSource.start(0, offset);
@@ -331,6 +430,40 @@ export class AudioEngine {
       this._playStartOffset = t;
     }
     notify('seek', t);
+  }
+
+  setPlaybackRate(r) {
+    state.audio.playbackRate = r;
+    if (this.fileSource) {
+      try { this.fileSource.playbackRate.value = r; } catch (_) {}
+    }
+  }
+
+  setLoop(on) {
+    state.audio.loop = on;
+    if (this.fileSource) {
+      try { this.fileSource.loop = on; } catch (_) {}
+    }
+  }
+
+  setSwapLR(on) {
+    state.audio.swapLR = on;
+    if (!this.ch1FileGain || !this.ch2FileGain || !this.fileSplitter) return;
+    // File splitter: output 0 = L, output 1 = R
+    try {
+      this.fileSplitter.disconnect();
+    } catch (_) {}
+    const isFile1 = state.ch1.source === 'AUDIO';
+    const isFile2 = state.ch2.source === 'AUDIO';
+    if (on) {
+      this.fileSplitter.connect(this.ch1FileGain, 1);
+      this.fileSplitter.connect(this.ch2FileGain, 0);
+    } else {
+      this.fileSplitter.connect(this.ch1FileGain, 0);
+      this.fileSplitter.connect(this.ch2FileGain, 1);
+    }
+    this.ch1FileGain.gain.value = isFile1 ? 1 : 0;
+    this.ch2FileGain.gain.value = isFile2 ? 1 : 0;
   }
 
   setMonitorVolume(v) {

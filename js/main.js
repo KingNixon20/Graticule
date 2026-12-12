@@ -5,57 +5,65 @@
 
 import {
   state, notify, subscribe,
-  VOLTS_PER_DIV, TIME_PER_DIV_MS,
-  fmtVoltsPerDiv, fmtTimePerDiv, fmtFreq, fmtTime,
+  VOLTS_PER_DIV, TIME_PER_DIV_MS, MAG_FACTORS,
+  fmtVoltsPerDiv, fmtTimePerDiv, fmtFreq, fmtTime, fmtVolt,
+  effectiveVoltsDiv, effectiveTimeDiv,
 } from './core/state.js';
 import { audioEngine } from './audio/engine.js';
 import { CRTRenderer } from './render/crt.js';
 import { DisplayPipeline } from './core/pipeline.js';
 import { Knob, SelectorSwitch, ToggleSwitch } from './ui/knobs.js';
 
-// ---------- CRT + Pipeline ----------
 const canvas = document.getElementById('crt-canvas');
 const renderer = new CRTRenderer(canvas);
 const pipeline = new DisplayPipeline(renderer);
 
+function ensureAudio() {
+  audioEngine.resume().catch(() => {});
+}
+
+let calOn = false;
+
 // ---------- Readouts ----------
 function updateReadouts() {
-  const ch1v = document.getElementById('readout-ch1');
-  const ch2v = document.getElementById('readout-ch2');
-  const timev = document.getElementById('readout-time');
-  const trigv = document.getElementById('readout-trig');
-  const modev = document.getElementById('readout-mode');
+  const set = (id, txt) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = txt;
+  };
 
-  if (ch1v) ch1v.textContent = `CH1  ${fmtVoltsPerDiv(state.ch1.voltsPerDiv)}/div`;
-  if (ch2v) ch2v.textContent = `CH2  ${fmtVoltsPerDiv(state.ch2.voltsPerDiv)}/div`;
-  if (timev) {
-    timev.textContent = state.xyMode
-      ? 'X-Y  Lissajous'
-      : `TIME  ${fmtTimePerDiv(state.timePerDiv)}/div`;
-  }
-  if (trigv) {
-    const t = state.trigger;
-    trigv.textContent = `TRIG  ${t.mode} ${t.slope === 'rising' ? '+' : '−'} ${t.source}`;
-  }
-  if (modev) {
-    modev.textContent = state.xyMode ? 'X-Y' : state.verticalMode;
+  set('readout-ch1', `CH1  ${fmtVoltsPerDiv(effectiveVoltsDiv(state.ch1))}/div`);
+  set('readout-ch2', `CH2  ${fmtVoltsPerDiv(effectiveVoltsDiv(state.ch2))}/div`);
+
+  if (state.xyMode) {
+    set('readout-time', 'X-Y  Lissajous');
+  } else {
+    const t = effectiveTimeDiv();
+    const mag = state.hMag > 1 ? `  ×${state.hMag}` : '';
+    set('readout-time', `TIME  ${fmtTimePerDiv(t)}/div${mag}`);
   }
 
-  const valCh1 = document.getElementById('val-ch1-volts');
-  const valCh2 = document.getElementById('val-ch2-volts');
-  const valTime = document.getElementById('val-time');
-  const valTrig = document.getElementById('val-trig-level');
-  const valFreq = document.getElementById('val-func-freq');
-  const valAmp = document.getElementById('val-func-amp');
-  const valPhase = document.getElementById('val-func-phase');
+  const t = state.trigger;
+  set('readout-trig', `TRIG  ${t.mode} ${t.slope === 'rising' ? '+' : '−'} ${t.source}${t.noiseReject ? ' NR' : ''}`);
+  set('readout-mode', state.xyMode ? 'X-Y' : state.verticalMode);
 
-  if (valCh1) valCh1.textContent = fmtVoltsPerDiv(state.ch1.voltsPerDiv);
-  if (valCh2) valCh2.textContent = fmtVoltsPerDiv(state.ch2.voltsPerDiv);
-  if (valTime) valTime.textContent = fmtTimePerDiv(state.timePerDiv);
-  if (valTrig) valTrig.textContent = `${state.trigger.level.toFixed(2)} V`;
-  if (valFreq) valFreq.textContent = fmtFreq(state.funcGen.frequency);
-  if (valAmp) valAmp.textContent = state.funcGen.amplitude.toFixed(2);
-  if (valPhase) valPhase.textContent = `${Math.round(state.funcGen.phase)}°`;
+  set('val-ch1-volts', fmtVoltsPerDiv(state.ch1.voltsPerDiv));
+  set('val-ch2-volts', fmtVoltsPerDiv(state.ch2.voltsPerDiv));
+  set('val-time', fmtTimePerDiv(state.timePerDiv));
+  set('val-trig-level', `${state.trigger.level.toFixed(2)} V`);
+  set('val-func-freq', fmtFreq(state.funcGen.frequency));
+  set('val-func-amp', state.funcGen.amplitude.toFixed(2));
+  set('val-func-phase', `${Math.round(state.funcGen.phase)}°`);
+  set('val-func-dc', state.funcGen.dcOffset.toFixed(2));
+  set('val-func-duty', `${Math.round(state.funcGen.duty * 100)}%`);
+  set('val-scanrot', `${state.scanRotation.toFixed(1)}°`);
+  set('val-holdoff', `${Math.round(state.trigger.holdoff * 100)}%`);
+  set('val-hmag', `×${state.hMag}`);
+  set('val-rate', `${state.audio.playbackRate.toFixed(2)}×`);
+
+  const varTxt = (v) => (Math.abs(v - 1) < 0.01 ? 'CAL' : `${v.toFixed(2)}×`);
+  set('val-ch1-var', varTxt(state.ch1.vernier));
+  set('val-ch2-var', varTxt(state.ch2.vernier));
+  set('val-time-var', Math.abs(state.timeVernier - 1) < 0.01 ? 'CAL' : `${state.timeVernier.toFixed(2)}×`);
 
   const trigLed = document.getElementById('trig-led');
   const trigText = document.getElementById('trig-text');
@@ -64,24 +72,61 @@ function updateReadouts() {
     trigLed.classList.toggle('on', on);
     trigText.classList.toggle('on', on);
   }
+
+  // Measurements
+  const m = state.measure;
+  set('m-vpp', fmtVolt(m.vpp));
+  set('m-vrms', fmtVolt(m.vrms));
+  set('m-vmax', fmtVolt(m.vmax));
+  set('m-vmin', fmtVolt(m.vmin));
+  set('m-freq', fmtFreq(m.freq));
+  set('m-period', m.period > 0 ? `${(m.period * 1000).toFixed(3)} ms` : '—');
+
+  const c = state.cursors;
+  if (c.mode === 'OFF') {
+    set('m-dv', '—');
+    set('m-dt', '—');
+    set('m-dtf', '—');
+  } else {
+    const chCfg = state.measure.ch === 'CH2' ? state.ch2 : state.ch1;
+    const evd = effectiveVoltsDiv(chCfg);
+    const dv = Math.abs(c.v1 - c.v2) * 4 * evd;
+    const dtNorm = Math.abs(c.t2 - c.t1);
+    const dt = dtNorm * (state.display.timeWindowMs / 1000);
+    set('m-dv', c.mode.includes('V') ? fmtVolt(dv) : '—');
+    set('m-dt', c.mode.includes('T') ? `${(dt * 1000).toFixed(3)} ms` : '—');
+    set('m-dtf', c.mode.includes('T') && dt > 0 ? fmtFreq(1 / dt) : '—');
+  }
 }
 
 subscribe(() => updateReadouts());
+setInterval(updateReadouts, 120);
 
 // ---------- Power ----------
-const powerSwitch = new ToggleSwitch(document.getElementById('power-switch'), (on) => {
+new ToggleSwitch(document.getElementById('power-switch'), (on) => {
   state.power = on;
   const led = document.getElementById('power-led');
   if (led) led.classList.toggle('on', on);
+
   if (on) {
     renderer.startWarmup();
     ensureAudio();
-    // Re-apply function generator state so audio matches the panel
+    audioEngine.setPowered(true);
     audioEngine.setFuncEnabled(state.funcGen.enabled);
     audioEngine.setFuncFrequency(state.funcGen.frequency);
     audioEngine.setFuncAmplitude(state.funcGen.amplitude);
     audioEngine.setFuncPhase(state.funcGen.phase);
     audioEngine.setFuncWaveform(state.funcGen.waveform);
+    audioEngine.setFuncDcOffset(state.funcGen.dcOffset);
+    audioEngine.setFuncDuty(state.funcGen.duty);
+  } else {
+    // Hard-mute the instrument: func gen, CAL, and file transport
+    audioEngine.setPowered(false);
+    renderer.clearPhosphor();
+    // Reset CAL lamp
+    calOn = false;
+    const calLed = document.getElementById('btn-cal');
+    if (calLed) calLed.classList.remove('active');
   }
   notify('power', on);
 });
@@ -95,9 +140,57 @@ new Knob(document.getElementById('knob-focus'), {
   min: 0, max: 1, value: state.focus, default: 0.55,
   onChange: (v) => { state.focus = v; },
 });
+new Knob(document.getElementById('knob-astig'), {
+  min: 0, max: 1, value: 0.5, default: 0.5,
+  onChange: (v) => { state.astigmatism = v; },
+});
 new Knob(document.getElementById('knob-scale'), {
   min: 0, max: 1, value: state.scaleIllum, default: 0.45,
   onChange: (v) => { state.scaleIllum = v; },
+});
+new Knob(document.getElementById('knob-scanrot'), {
+  min: -15, max: 15, value: 0, default: 0,
+  onChange: (v) => { state.scanRotation = v; updateReadouts(); },
+});
+new Knob(document.getElementById('knob-persist'), {
+  min: 0, max: 1, value: 0.55, default: 0.55,
+  onChange: (v) => { state.persistence = v; },
+});
+
+// Beam finder (momentary)
+const beamBtn = document.getElementById('btn-beamfinder');
+if (beamBtn) {
+  const on = () => { state.beamFinder = true; beamBtn.classList.add('active'); };
+  const off = () => { state.beamFinder = false; beamBtn.classList.remove('active'); };
+  beamBtn.addEventListener('pointerdown', on);
+  beamBtn.addEventListener('pointerup', off);
+  beamBtn.addEventListener('pointerleave', off);
+  beamBtn.addEventListener('pointercancel', off);
+}
+
+new ToggleSwitch(document.getElementById('freeze-switch'), (on) => {
+  state.freeze = on;
+  const led = document.getElementById('freeze-led');
+  if (led) led.classList.toggle('on', on);
+});
+
+document.getElementById('btn-snapshot')?.addEventListener('click', () => {
+  const url = canvas.toDataURL('image/png');
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `graticule-${Date.now()}.png`;
+  a.click();
+});
+
+// ---------- Cursors / measure ----------
+new SelectorSwitch(document.getElementById('sw-cursor-mode'), (v) => {
+  state.cursors.mode = v;
+  state.cursors.enabled = v !== 'OFF';
+  updateReadouts();
+});
+new SelectorSwitch(document.getElementById('sw-measure-ch'), (v) => {
+  state.measure.ch = v;
+  updateReadouts();
 });
 
 // ---------- CH1 / CH2 ----------
@@ -111,6 +204,14 @@ new Knob(document.getElementById('knob-ch2-volts'), {
   value: state.ch2.voltsPerDiv,
   onChange: (v) => { state.ch2.voltsPerDiv = v; updateReadouts(); },
 });
+new Knob(document.getElementById('knob-ch1-var'), {
+  min: 0.25, max: 1.25, value: 1, default: 1,
+  onChange: (v) => { state.ch1.vernier = v; updateReadouts(); },
+});
+new Knob(document.getElementById('knob-ch2-var'), {
+  min: 0.25, max: 1.25, value: 1, default: 1,
+  onChange: (v) => { state.ch2.vernier = v; updateReadouts(); },
+});
 new Knob(document.getElementById('knob-ch1-pos'), {
   min: -1, max: 1, value: 0, default: 0,
   onChange: (v) => { state.ch1.position = v; },
@@ -122,11 +223,28 @@ new Knob(document.getElementById('knob-ch2-pos'), {
 
 new SelectorSwitch(document.getElementById('sw-ch1-coupling'), (v) => {
   state.ch1.coupling = v;
-  notify('coupling');
 });
 new SelectorSwitch(document.getElementById('sw-ch2-coupling'), (v) => {
   state.ch2.coupling = v;
-  notify('coupling');
+});
+new SelectorSwitch(document.getElementById('sw-ch1-probe'), (v) => {
+  state.ch1.probe = Number(v);
+  updateReadouts();
+});
+new SelectorSwitch(document.getElementById('sw-ch2-probe'), (v) => {
+  state.ch2.probe = Number(v);
+  updateReadouts();
+});
+
+new ToggleSwitch(document.getElementById('sw-ch1-bw'), (on) => {
+  state.ch1.bwLimit = on;
+  const led = document.getElementById('ch1-bw-led');
+  if (led) led.classList.toggle('on', on);
+});
+new ToggleSwitch(document.getElementById('sw-ch2-bw'), (on) => {
+  state.ch2.bwLimit = on;
+  const led = document.getElementById('ch2-bw-led');
+  if (led) led.classList.toggle('on', on);
 });
 
 new SelectorSwitch(document.getElementById('sw-vertical-mode'), (v) => {
@@ -151,6 +269,15 @@ new Knob(document.getElementById('knob-time'), {
   value: state.timePerDiv,
   onChange: (v) => { state.timePerDiv = v; updateReadouts(); },
 });
+new Knob(document.getElementById('knob-time-var'), {
+  min: 0.25, max: 1, value: 1, default: 1,
+  onChange: (v) => { state.timeVernier = v; updateReadouts(); },
+});
+new Knob(document.getElementById('knob-hmag'), {
+  steps: MAG_FACTORS,
+  value: 1,
+  onChange: (v) => { state.hMag = v; updateReadouts(); },
+});
 new Knob(document.getElementById('knob-hpos'), {
   min: -1, max: 1, value: 0, default: 0,
   onChange: (v) => { state.hPosition = v; },
@@ -164,13 +291,17 @@ new ToggleSwitch(document.getElementById('xy-switch'), (on) => {
 });
 
 // ---------- Trigger ----------
-const trigLevelKnob = new Knob(document.getElementById('knob-trig-level'), {
+new Knob(document.getElementById('knob-trig-level'), {
   min: -1, max: 1, value: 0, default: 0,
   onChange: (v) => {
     state.trigger.level = v;
     pipeline.flashTriggerLevel();
     updateReadouts();
   },
+});
+new Knob(document.getElementById('knob-holdoff'), {
+  min: 0, max: 0.8, value: 0, default: 0,
+  onChange: (v) => { state.trigger.holdoff = v; updateReadouts(); },
 });
 
 new SelectorSwitch(document.getElementById('sw-slope'), (v) => {
@@ -181,11 +312,18 @@ new SelectorSwitch(document.getElementById('sw-trig-src'), (v) => {
   state.trigger.source = v;
   updateReadouts();
 });
+new SelectorSwitch(document.getElementById('sw-trig-coup'), (v) => {
+  state.trigger.coupling = v;
+});
 new SelectorSwitch(document.getElementById('sw-trig-mode'), (v) => {
   state.trigger.mode = v;
-  if (v === 'SINGLE') {
-    state.trigger.singleArmed = true;
-  }
+  if (v === 'SINGLE') state.trigger.singleArmed = true;
+  updateReadouts();
+});
+new ToggleSwitch(document.getElementById('sw-noise-rej'), (on) => {
+  state.trigger.noiseReject = on;
+  const led = document.getElementById('noise-led');
+  if (led) led.classList.toggle('on', on);
   updateReadouts();
 });
 
@@ -202,8 +340,12 @@ document.getElementById('btn-single-rearm')?.addEventListener('click', () => {
   updateReadouts();
 });
 
+document.getElementById('btn-force-trig')?.addEventListener('click', () => {
+  state.trigger.forceTrigger = true;
+  state.trigger.triggered = true;
+});
+
 // ---------- CAL ----------
-let calOn = false;
 document.getElementById('btn-cal')?.addEventListener('click', () => {
   ensureAudio();
   calOn = !calOn;
@@ -211,11 +353,6 @@ document.getElementById('btn-cal')?.addEventListener('click', () => {
 });
 
 // ---------- Function generator ----------
-function ensureAudio() {
-  // Fire-and-forget; never block control updates on AudioContext resume
-  audioEngine.resume().catch(() => {});
-}
-
 new SelectorSwitch(document.getElementById('sw-func-wave'), (v) => {
   ensureAudio();
   audioEngine.setFuncWaveform(v);
@@ -239,11 +376,29 @@ new Knob(document.getElementById('knob-func-amp'), {
   },
 });
 
+new Knob(document.getElementById('knob-func-dc'), {
+  min: -1, max: 1, value: 0, default: 0,
+  onChange: (v) => {
+    ensureAudio();
+    audioEngine.setFuncDcOffset(v);
+    updateReadouts();
+  },
+});
+
 new Knob(document.getElementById('knob-func-phase'), {
   min: 0, max: 360, value: 0, default: 0,
   onChange: (v) => {
     ensureAudio();
     audioEngine.setFuncPhase(v);
+    updateReadouts();
+  },
+});
+
+new Knob(document.getElementById('knob-func-duty'), {
+  min: 0.05, max: 0.95, value: 0.5, default: 0.5,
+  onChange: (v) => {
+    ensureAudio();
+    audioEngine.setFuncDuty(v);
     updateReadouts();
   },
 });
@@ -334,6 +489,29 @@ new ToggleSwitch(document.getElementById('btn-mute'), (on) => {
   if (led) led.classList.toggle('on', on);
 });
 
+new ToggleSwitch(document.getElementById('btn-loop'), (on) => {
+  ensureAudio();
+  audioEngine.setLoop(on);
+  const led = document.getElementById('loop-led');
+  if (led) led.classList.toggle('on', on);
+});
+
+new ToggleSwitch(document.getElementById('btn-swap'), (on) => {
+  ensureAudio();
+  audioEngine.setSwapLR(on);
+  const led = document.getElementById('swap-led');
+  if (led) led.classList.toggle('on', on);
+});
+
+new Knob(document.getElementById('knob-rate'), {
+  min: 0.5, max: 2, value: 1, default: 1,
+  onChange: (v) => {
+    ensureAudio();
+    audioEngine.setPlaybackRate(v);
+    updateReadouts();
+  },
+});
+
 new Knob(document.getElementById('knob-monitor'), {
   min: 0, max: 1, value: 0.5, default: 0.5,
   onChange: (v) => {
@@ -357,8 +535,6 @@ function updateTransportUI() {
     trackTitle.textContent = `${status}  ${state.audio.fileName}`;
   }
 }
-
-// Poll transport
 setInterval(updateTransportUI, 200);
 
 // ---------- Init ----------
@@ -366,22 +542,15 @@ async function boot() {
   updateReadouts();
   pipeline.start();
 
-  // Start audio on first user gesture (browser policy)
-  const startAudio = async () => {
-    try {
-      await audioEngine.resume();
-      // Default func gen on
-      audioEngine.setFuncEnabled(true);
-    } catch (e) {
-      console.warn(e);
-    }
+  const startAudio = () => {
+    ensureAudio();
+    audioEngine.setFuncEnabled(state.funcGen.enabled);
     window.removeEventListener('pointerdown', startAudio);
     window.removeEventListener('keydown', startAudio);
   };
   window.addEventListener('pointerdown', startAudio);
   window.addEventListener('keydown', startAudio);
 
-  // Also try immediately (may already be allowed)
   try {
     await audioEngine.init();
   } catch (_) { /* wait for gesture */ }
@@ -389,5 +558,4 @@ async function boot() {
 
 boot();
 
-// Expose for debugging
 window.Graticule = { state, audioEngine, pipeline, renderer };

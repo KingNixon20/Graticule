@@ -11,14 +11,12 @@
 </head>
 <body>
   <div class="app-shell">
-    <!-- ========== INSTRUMENT CHASSIS ========== -->
     <div class="chassis" id="chassis">
       <div class="chassis-screw tl"></div>
       <div class="chassis-screw tr"></div>
       <div class="chassis-screw bl"></div>
       <div class="chassis-screw br"></div>
 
-      <!-- Upper bezel / brand -->
       <header class="bezel-top">
         <div class="vent-slots left"></div>
         <div class="brand-plate">
@@ -55,7 +53,7 @@
             <div class="readout" id="readout-mode">CH1</div>
           </div>
 
-          <!-- CRT controls under screen -->
+          <!-- CRT controls -->
           <div class="crt-controls">
             <div class="control-group">
               <div class="ctl-label">POWER</div>
@@ -70,15 +68,75 @@
 
             <div class="control-group">
               <div class="ctl-label">INTENSITY</div>
-              <div class="knob" id="knob-intensity" data-value="0.72" data-min="0" data-max="1" data-default="0.72" data-label="INTENSITY"></div>
+              <div class="knob" id="knob-intensity" data-value="0.72" data-min="0" data-max="1" data-default="0.72"></div>
             </div>
             <div class="control-group">
               <div class="ctl-label">FOCUS</div>
-              <div class="knob" id="knob-focus" data-value="0.55" data-min="0" data-max="1" data-default="0.55" data-label="FOCUS"></div>
+              <div class="knob" id="knob-focus" data-value="0.55" data-min="0" data-max="1" data-default="0.55"></div>
+            </div>
+            <div class="control-group">
+              <div class="ctl-label">ASTIGM</div>
+              <div class="knob" id="knob-astig" data-value="0.5" data-min="0" data-max="1" data-default="0.5"></div>
             </div>
             <div class="control-group">
               <div class="ctl-label">SCALE ILLUM</div>
-              <div class="knob" id="knob-scale" data-value="0.45" data-min="0" data-max="1" data-default="0.45" data-label="SCALE ILLUM"></div>
+              <div class="knob" id="knob-scale" data-value="0.45" data-min="0" data-max="1" data-default="0.45"></div>
+            </div>
+            <div class="control-group">
+              <div class="ctl-label">SCAN ROT</div>
+              <div class="knob" id="knob-scanrot" data-value="0" data-min="-15" data-max="15" data-default="0"></div>
+              <div class="step-value" id="val-scanrot">0.0°</div>
+            </div>
+            <div class="control-group">
+              <div class="ctl-label">PERSIST</div>
+              <div class="knob" id="knob-persist" data-value="0.55" data-min="0" data-max="1" data-default="0.55"></div>
+            </div>
+            <div class="control-group">
+              <div class="ctl-label">BEAM FINDER</div>
+              <button class="push-btn momentary" id="btn-beamfinder">FIND</button>
+            </div>
+            <div class="control-group">
+              <div class="ctl-label">STORE</div>
+              <button class="toggle-switch large" id="freeze-switch" data-on="false" aria-label="Freeze">
+                <span class="toggle-lever"></span>
+                <span class="toggle-led" id="freeze-led"></span>
+              </button>
+              <div class="toggle-caption">FREEZE</div>
+            </div>
+            <div class="control-group">
+              <div class="ctl-label">CAPTURE</div>
+              <button class="push-btn small" id="btn-snapshot">PNG</button>
+            </div>
+          </div>
+
+          <!-- Measure / cursors -->
+          <div class="measure-bar">
+            <div class="measure-group">
+              <div class="ctl-label">CURSORS</div>
+              <div class="switch-4way" id="sw-cursor-mode" data-value="OFF">
+                <button data-val="OFF" class="active">OFF</button>
+                <button data-val="V">V</button>
+                <button data-val="T">T</button>
+                <button data-val="VT">V+T</button>
+              </div>
+            </div>
+            <div class="measure-group">
+              <div class="ctl-label">MEASURE CH</div>
+              <div class="switch-2way" id="sw-measure-ch" data-value="CH1">
+                <button data-val="CH1" class="active">CH1</button>
+                <button data-val="CH2">CH2</button>
+              </div>
+            </div>
+            <div class="measure-readouts">
+              <div class="m-item"><span>Vpp</span><strong id="m-vpp">—</strong></div>
+              <div class="m-item"><span>RMS</span><strong id="m-vrms">—</strong></div>
+              <div class="m-item"><span>Max</span><strong id="m-vmax">—</strong></div>
+              <div class="m-item"><span>Min</span><strong id="m-vmin">—</strong></div>
+              <div class="m-item"><span>Freq</span><strong id="m-freq">—</strong></div>
+              <div class="m-item"><span>Period</span><strong id="m-period">—</strong></div>
+              <div class="m-item"><span>ΔV</span><strong id="m-dv">—</strong></div>
+              <div class="m-item"><span>ΔT</span><strong id="m-dt">—</strong></div>
+              <div class="m-item"><span>1/ΔT</span><strong id="m-dtf">—</strong></div>
             </div>
           </div>
         </section>
@@ -99,13 +157,17 @@
                   <div class="ctl-label">VOLTS/DIV</div>
                   <div class="knob stepped" id="knob-ch1-volts"
                        data-steps="5,2,1,0.5,0.2,0.1,0.05"
-                       data-value="1"
-                       data-label="CH1 VOLTS/DIV"></div>
+                       data-value="1"></div>
                   <div class="step-value" id="val-ch1-volts">1 V</div>
                 </div>
                 <div class="ctl-col">
+                  <div class="ctl-label">VAR</div>
+                  <div class="knob" id="knob-ch1-var" data-value="1" data-min="0.25" data-max="1.25" data-default="1"></div>
+                  <div class="step-value" id="val-ch1-var">CAL</div>
+                </div>
+                <div class="ctl-col">
                   <div class="ctl-label">POSITION</div>
-                  <div class="knob" id="knob-ch1-pos" data-value="0" data-min="-1" data-max="1" data-default="0" data-label="CH1 POSITION"></div>
+                  <div class="knob" id="knob-ch1-pos" data-value="0" data-min="-1" data-max="1" data-default="0"></div>
                   <div class="step-value">↕</div>
                 </div>
                 <div class="ctl-col">
@@ -115,6 +177,21 @@
                     <button data-val="GND">GND</button>
                     <button data-val="DC" class="active">DC</button>
                   </div>
+                </div>
+                <div class="ctl-col">
+                  <div class="ctl-label">PROBE</div>
+                  <div class="switch-2way" id="sw-ch1-probe" data-value="1">
+                    <button data-val="1" class="active">×1</button>
+                    <button data-val="10">×10</button>
+                  </div>
+                </div>
+                <div class="ctl-col">
+                  <div class="ctl-label">BW</div>
+                  <button class="toggle-switch small" id="sw-ch1-bw" data-on="false" aria-label="Bandwidth limit">
+                    <span class="toggle-lever"></span>
+                    <span class="toggle-led green" id="ch1-bw-led"></span>
+                  </button>
+                  <div class="toggle-caption">LIMIT</div>
                 </div>
               </div>
             </div>
@@ -129,13 +206,17 @@
                   <div class="ctl-label">VOLTS/DIV</div>
                   <div class="knob stepped" id="knob-ch2-volts"
                        data-steps="5,2,1,0.5,0.2,0.1,0.05"
-                       data-value="1"
-                       data-label="CH2 VOLTS/DIV"></div>
+                       data-value="1"></div>
                   <div class="step-value" id="val-ch2-volts">1 V</div>
                 </div>
                 <div class="ctl-col">
+                  <div class="ctl-label">VAR</div>
+                  <div class="knob" id="knob-ch2-var" data-value="1" data-min="0.25" data-max="1.25" data-default="1"></div>
+                  <div class="step-value" id="val-ch2-var">CAL</div>
+                </div>
+                <div class="ctl-col">
                   <div class="ctl-label">POSITION</div>
-                  <div class="knob" id="knob-ch2-pos" data-value="0" data-min="-1" data-max="1" data-default="0" data-label="CH2 POSITION"></div>
+                  <div class="knob" id="knob-ch2-pos" data-value="0" data-min="-1" data-max="1" data-default="0"></div>
                   <div class="step-value">↕</div>
                 </div>
                 <div class="ctl-col">
@@ -146,16 +227,33 @@
                     <button data-val="DC" class="active">DC</button>
                   </div>
                 </div>
+                <div class="ctl-col">
+                  <div class="ctl-label">PROBE</div>
+                  <div class="switch-2way" id="sw-ch2-probe" data-value="1">
+                    <button data-val="1" class="active">×1</button>
+                    <button data-val="10">×10</button>
+                  </div>
+                </div>
+                <div class="ctl-col">
+                  <div class="ctl-label">BW</div>
+                  <button class="toggle-switch small" id="sw-ch2-bw" data-on="false" aria-label="Bandwidth limit">
+                    <span class="toggle-lever"></span>
+                    <span class="toggle-led green" id="ch2-bw-led"></span>
+                  </button>
+                  <div class="toggle-caption">LIMIT</div>
+                </div>
               </div>
             </div>
 
             <div class="mode-row">
               <div class="ctl-label">MODE</div>
-              <div class="switch-5way" id="sw-vertical-mode" data-value="CH1">
+              <div class="switch-7way" id="sw-vertical-mode" data-value="CH1">
                 <button data-val="CH1" class="active">CH1</button>
                 <button data-val="CH2">CH2</button>
                 <button data-val="DUAL">DUAL</button>
+                <button data-val="CHOP">CHOP</button>
                 <button data-val="ADD">ADD</button>
+                <button data-val="SUB">SUB</button>
                 <button data-val="INVERT">INV</button>
               </div>
             </div>
@@ -169,13 +267,24 @@
                 <div class="ctl-label">TIME/DIV</div>
                 <div class="knob stepped" id="knob-time"
                      data-steps="50,20,10,5,2,1,0.5,0.2,0.1"
-                     data-value="1"
-                     data-label="TIME/DIV"></div>
+                     data-value="1"></div>
                 <div class="step-value" id="val-time">1 ms</div>
               </div>
               <div class="ctl-col">
+                <div class="ctl-label">VAR TIME</div>
+                <div class="knob" id="knob-time-var" data-value="1" data-min="0.25" data-max="1" data-default="1"></div>
+                <div class="step-value" id="val-time-var">CAL</div>
+              </div>
+              <div class="ctl-col">
+                <div class="ctl-label">MAG</div>
+                <div class="knob stepped" id="knob-hmag"
+                     data-steps="1,2,5,10"
+                     data-value="1"></div>
+                <div class="step-value" id="val-hmag">×1</div>
+              </div>
+              <div class="ctl-col">
                 <div class="ctl-label">POSITION</div>
-                <div class="knob" id="knob-hpos" data-value="0" data-min="-1" data-max="1" data-default="0" data-label="H POSITION"></div>
+                <div class="knob" id="knob-hpos" data-value="0" data-min="-1" data-max="1" data-default="0"></div>
                 <div class="step-value">↔</div>
               </div>
               <div class="ctl-col xy-col">
@@ -195,8 +304,13 @@
             <div class="trig-row">
               <div class="ctl-col">
                 <div class="ctl-label">LEVEL</div>
-                <div class="knob" id="knob-trig-level" data-value="0" data-min="-1" data-max="1" data-default="0" data-label="TRIG LEVEL"></div>
+                <div class="knob" id="knob-trig-level" data-value="0" data-min="-1" data-max="1" data-default="0"></div>
                 <div class="step-value" id="val-trig-level">0.00 V</div>
+              </div>
+              <div class="ctl-col">
+                <div class="ctl-label">HOLDOFF</div>
+                <div class="knob" id="knob-holdoff" data-value="0" data-min="0" data-max="0.8" data-default="0"></div>
+                <div class="step-value" id="val-holdoff">0%</div>
               </div>
               <div class="ctl-col">
                 <div class="ctl-label">SLOPE</div>
@@ -213,6 +327,13 @@
                 </div>
               </div>
               <div class="ctl-col">
+                <div class="ctl-label">COUPLING</div>
+                <div class="switch-2way" id="sw-trig-coup" data-value="DC">
+                  <button data-val="DC" class="active">DC</button>
+                  <button data-val="AC">AC</button>
+                </div>
+              </div>
+              <div class="ctl-col">
                 <div class="ctl-label">MODE</div>
                 <div class="switch-3way" id="sw-trig-mode" data-value="AUTO">
                   <button data-val="AUTO" class="active">AUTO</button>
@@ -220,13 +341,24 @@
                   <button data-val="SINGLE">SGL</button>
                 </div>
               </div>
+              <div class="ctl-col">
+                <div class="ctl-label">NOISE</div>
+                <button class="toggle-switch small" id="sw-noise-rej" data-on="false" aria-label="Noise reject">
+                  <span class="toggle-lever"></span>
+                  <span class="toggle-led green" id="noise-led"></span>
+                </button>
+                <div class="toggle-caption">REJ</div>
+              </div>
               <div class="ctl-col trig-led-col">
                 <div class="ctl-label">STATUS</div>
                 <div class="trig-indicator">
                   <span class="led red" id="trig-led"></span>
                   <span class="trig-text" id="trig-text">TRIG'D</span>
                 </div>
-                <button class="push-btn" id="btn-single-rearm">ARM</button>
+                <div class="btn-row">
+                  <button class="push-btn small" id="btn-single-rearm">ARM</button>
+                  <button class="push-btn small" id="btn-force-trig">FORCE</button>
+                </div>
               </div>
             </div>
           </section>
@@ -289,18 +421,28 @@
             </div>
             <div class="ctl-col">
               <div class="ctl-label">FREQUENCY</div>
-              <div class="knob" id="knob-func-freq" data-value="1000" data-min="20" data-max="20000" data-default="1000" data-label="FUNC FREQ" data-log="true"></div>
+              <div class="knob" id="knob-func-freq" data-value="1000" data-min="20" data-max="20000" data-default="1000" data-log="true"></div>
               <div class="step-value" id="val-func-freq">1.00 kHz</div>
             </div>
             <div class="ctl-col">
               <div class="ctl-label">AMPLITUDE</div>
-              <div class="knob" id="knob-func-amp" data-value="0.8" data-min="0" data-max="1" data-default="0.8" data-label="FUNC AMP"></div>
+              <div class="knob" id="knob-func-amp" data-value="0.8" data-min="0" data-max="1" data-default="0.8"></div>
               <div class="step-value" id="val-func-amp">0.80</div>
             </div>
             <div class="ctl-col">
+              <div class="ctl-label">DC OFFSET</div>
+              <div class="knob" id="knob-func-dc" data-value="0" data-min="-1" data-max="1" data-default="0"></div>
+              <div class="step-value" id="val-func-dc">0.00</div>
+            </div>
+            <div class="ctl-col">
               <div class="ctl-label">PHASE (CH2)</div>
-              <div class="knob" id="knob-func-phase" data-value="0" data-min="0" data-max="360" data-default="0" data-label="FUNC PHASE"></div>
+              <div class="knob" id="knob-func-phase" data-value="0" data-min="0" data-max="360" data-default="0"></div>
               <div class="step-value" id="val-func-phase">0°</div>
+            </div>
+            <div class="ctl-col">
+              <div class="ctl-label">DUTY</div>
+              <div class="knob" id="knob-func-duty" data-value="0.5" data-min="0.05" data-max="0.95" data-default="0.5"></div>
+              <div class="step-value" id="val-func-duty">50%</div>
             </div>
             <div class="ctl-col">
               <div class="ctl-label">OUTPUT</div>
@@ -335,9 +477,28 @@
                 <span class="toggle-lever"></span>
                 <span class="toggle-led" id="mute-led"></span>
               </button>
+              <div class="ctl-col">
+                <div class="ctl-label">LOOP</div>
+                <button class="toggle-switch small" id="btn-loop" data-on="false" aria-label="Loop">
+                  <span class="toggle-lever"></span>
+                  <span class="toggle-led green" id="loop-led"></span>
+                </button>
+              </div>
+              <div class="ctl-col">
+                <div class="ctl-label">SWAP L/R</div>
+                <button class="toggle-switch small" id="btn-swap" data-on="false" aria-label="Swap channels">
+                  <span class="toggle-lever"></span>
+                  <span class="toggle-led green" id="swap-led"></span>
+                </button>
+              </div>
+              <div class="ctl-col volume-col">
+                <div class="ctl-label">RATE</div>
+                <div class="knob small" id="knob-rate" data-value="1" data-min="0.5" data-max="2" data-default="1"></div>
+                <div class="step-value" id="val-rate">1.00×</div>
+              </div>
               <div class="ctl-col volume-col">
                 <div class="ctl-label">MONITOR</div>
-                <div class="knob small" id="knob-monitor" data-value="0.5" data-min="0" data-max="1" data-default="0.5" data-label="MONITOR VOL"></div>
+                <div class="knob small" id="knob-monitor" data-value="0.5" data-min="0" data-max="1" data-default="0.5"></div>
               </div>
             </div>
           </div>
