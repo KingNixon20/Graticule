@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# Local tooling / agent state
+.mimocode/
+.codex/
+nohup.out
+*.log
+
+# Node (playwright tests, etc.)
+node_modules/
+package-lock.json

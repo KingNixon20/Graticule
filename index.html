@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Graticule — Analog CRT Oscilloscope</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@400;500;600;700&display=swap" rel="stylesheet" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- ========== INSTRUMENT CHASSIS ========== -->
+    <div class="chassis" id="chassis">
+      <div class="chassis-screw tl"></div>
+      <div class="chassis-screw tr"></div>
+      <div class="chassis-screw bl"></div>
+      <div class="chassis-screw br"></div>
+
+      <!-- Upper bezel / brand -->
+      <header class="bezel-top">
+        <div class="vent-slots left"></div>
+        <div class="brand-plate">
+          <div class="brand-mark">
+            <span class="brand-glyph">◈</span>
+            <div class="brand-text">
+              <div class="brand-name">GRATICULE</div>
+              <div class="brand-model">MODEL 204A  ·  DUAL-TRACE OSCILLOSCOPE</div>
+            </div>
+          </div>
+          <div class="serial-tag">S/N 204A-008471  |  50 MHz  |  CAL 1 kHz</div>
+        </div>
+        <div class="vent-slots right"></div>
+      </header>
+
+      <div class="instrument-body">
+        <!-- ========== CRT DISPLAY ========== -->
+        <section class="crt-bay">
+          <div class="crt-hood">
+            <div class="crt-glass" id="crt-glass">
+              <canvas id="crt-canvas" width="960" height="720"></canvas>
+              <div class="crt-reflection"></div>
+              <div class="crt-vignette"></div>
+              <div class="crt-scanlines"></div>
+            </div>
+            <div class="crt-hood-shadow"></div>
+          </div>
+
+          <div class="crt-readouts">
+            <div class="readout" id="readout-ch1">CH1  1.00 V/div</div>
+            <div class="readout" id="readout-ch2">CH2  1.00 V/div</div>
+            <div class="readout" id="readout-time">TIME  1.00 ms/div</div>
+            <div class="readout" id="readout-trig">TRIG  AUTO</div>
+            <div class="readout" id="readout-mode">CH1</div>
+          </div>
+
+          <!-- CRT controls under screen -->
+          <div class="crt-controls">
+            <div class="control-group">
+              <div class="ctl-label">POWER</div>
+              <div class="switch-row">
+                <button class="toggle-switch" id="power-switch" data-on="false" aria-label="Power">
+                  <span class="toggle-lever"></span>
+                  <span class="toggle-led" id="power-led"></span>
+                </button>
+                <span class="toggle-caption">OFF / ON</span>
+              </div>
+            </div>
+
+            <div class="control-group">
+              <div class="ctl-label">INTENSITY</div>
+              <div class="knob" id="knob-intensity" data-value="0.72" data-min="0" data-max="1" data-default="0.72" data-label="INTENSITY"></div>
+            </div>
+            <div class="control-group">
+              <div class="ctl-label">FOCUS</div>
+              <div class="knob" id="knob-focus" data-value="0.55" data-min="0" data-max="1" data-default="0.55" data-label="FOCUS"></div>
+            </div>
+            <div class="control-group">
+              <div class="ctl-label">SCALE ILLUM</div>
+              <div class="knob" id="knob-scale" data-value="0.45" data-min="0" data-max="1" data-default="0.45" data-label="SCALE ILLUM"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ========== RIGHT CONTROL STACK ========== -->
+        <aside class="control-stack">
+          <!-- VERTICAL -->
+          <section class="panel-section vertical-section">
+            <h2 class="panel-title">VERTICAL</h2>
+
+            <div class="channel-block ch1">
+              <div class="channel-header">
+                <span class="ch-badge ch1-badge">CH1</span>
+                <span class="ch-desc">X</span>
+              </div>
+              <div class="channel-controls">
+                <div class="ctl-col">
+                  <div class="ctl-label">VOLTS/DIV</div>
+                  <div class="knob stepped" id="knob-ch1-volts"
+                       data-steps="5,2,1,0.5,0.2,0.1,0.05"
+                       data-value="1"
+                       data-label="CH1 VOLTS/DIV"></div>
+                  <div class="step-value" id="val-ch1-volts">1 V</div>
+                </div>
+                <div class="ctl-col">
+                  <div class="ctl-label">POSITION</div>
+                  <div class="knob" id="knob-ch1-pos" data-value="0" data-min="-1" data-max="1" data-default="0" data-label="CH1 POSITION"></div>
+                  <div class="step-value">↕</div>
+                </div>
+                <div class="ctl-col">
+                  <div class="ctl-label">COUPLING</div>
+                  <div class="switch-3way" id="sw-ch1-coupling" data-value="DC">
+                    <button data-val="AC">AC</button>
+                    <button data-val="GND">GND</button>
+                    <button data-val="DC" class="active">DC</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="channel-block ch2">
+              <div class="channel-header">
+                <span class="ch-badge ch2-badge">CH2</span>
+                <span class="ch-desc">Y</span>
+              </div>
+              <div class="channel-controls">
+                <div class="ctl-col">
+                  <div class="ctl-label">VOLTS/DIV</div>
+                  <div class="knob stepped" id="knob-ch2-volts"
+                       data-steps="5,2,1,0.5,0.2,0.1,0.05"
+                       data-value="1"
+                       data-label="CH2 VOLTS/DIV"></div>
+                  <div class="step-value" id="val-ch2-volts">1 V</div>
+                </div>
+                <div class="ctl-col">
+                  <div class="ctl-label">POSITION</div>
+                  <div class="knob" id="knob-ch2-pos" data-value="0" data-min="-1" data-max="1" data-default="0" data-label="CH2 POSITION"></div>
+                  <div class="step-value">↕</div>
+                </div>
+                <div class="ctl-col">
+                  <div class="ctl-label">COUPLING</div>
+                  <div class="switch-3way" id="sw-ch2-coupling" data-value="DC">
+                    <button data-val="AC">AC</button>
+                    <button data-val="GND">GND</button>
+                    <button data-val="DC" class="active">DC</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="mode-row">
+              <div class="ctl-label">MODE</div>
+              <div class="switch-5way" id="sw-vertical-mode" data-value="CH1">
+                <button data-val="CH1" class="active">CH1</button>
+                <button data-val="CH2">CH2</button>
+                <button data-val="DUAL">DUAL</button>
+                <button data-val="ADD">ADD</button>
+                <button data-val="INVERT">INV</button>
+              </div>
+            </div>
+          </section>
+
+          <!-- HORIZONTAL -->
+          <section class="panel-section horizontal-section">
+            <h2 class="panel-title">HORIZONTAL</h2>
+            <div class="horiz-row">
+              <div class="ctl-col">
+                <div class="ctl-label">TIME/DIV</div>
+                <div class="knob stepped" id="knob-time"
+                     data-steps="50,20,10,5,2,1,0.5,0.2,0.1"
+                     data-value="1"
+                     data-label="TIME/DIV"></div>
+                <div class="step-value" id="val-time">1 ms</div>
+              </div>
+              <div class="ctl-col">
+                <div class="ctl-label">POSITION</div>
+                <div class="knob" id="knob-hpos" data-value="0" data-min="-1" data-max="1" data-default="0" data-label="H POSITION"></div>
+                <div class="step-value">↔</div>
+              </div>
+              <div class="ctl-col xy-col">
+                <div class="ctl-label">X-Y MODE</div>
+                <button class="toggle-switch large" id="xy-switch" data-on="false" aria-label="X-Y Mode">
+                  <span class="toggle-lever"></span>
+                  <span class="toggle-led" id="xy-led"></span>
+                </button>
+                <div class="toggle-caption">CH1 × CH2</div>
+              </div>
+            </div>
+          </section>
+
+          <!-- TRIGGER -->
+          <section class="panel-section trigger-section">
+            <h2 class="panel-title">TRIGGER</h2>
+            <div class="trig-row">
+              <div class="ctl-col">
+                <div class="ctl-label">LEVEL</div>
+                <div class="knob" id="knob-trig-level" data-value="0" data-min="-1" data-max="1" data-default="0" data-label="TRIG LEVEL"></div>
+                <div class="step-value" id="val-trig-level">0.00 V</div>
+              </div>
+              <div class="ctl-col">
+                <div class="ctl-label">SLOPE</div>
+                <div class="switch-2way" id="sw-slope" data-value="rising">
+                  <button data-val="rising" class="active">+</button>
+                  <button data-val="falling">−</button>
+                </div>
+              </div>
+              <div class="ctl-col">
+                <div class="ctl-label">SOURCE</div>
+                <div class="switch-2way" id="sw-trig-src" data-value="CH1">
+                  <button data-val="CH1" class="active">CH1</button>
+                  <button data-val="CH2">CH2</button>
+                </div>
+              </div>
+              <div class="ctl-col">
+                <div class="ctl-label">MODE</div>
+                <div class="switch-3way" id="sw-trig-mode" data-value="AUTO">
+                  <button data-val="AUTO" class="active">AUTO</button>
+                  <button data-val="NORM">NORM</button>
+                  <button data-val="SINGLE">SGL</button>
+                </div>
+              </div>
+              <div class="ctl-col trig-led-col">
+                <div class="ctl-label">STATUS</div>
+                <div class="trig-indicator">
+                  <span class="led red" id="trig-led"></span>
+                  <span class="trig-text" id="trig-text">TRIG'D</span>
+                </div>
+                <button class="push-btn" id="btn-single-rearm">ARM</button>
+              </div>
+            </div>
+          </section>
+
+          <!-- INPUT BNC -->
+          <section class="panel-section input-section">
+            <h2 class="panel-title">INPUT</h2>
+            <div class="bnc-row">
+              <div class="bnc-jack" id="bnc-ch1">
+                <div class="bnc-body">
+                  <div class="bnc-ring"></div>
+                  <div class="bnc-core"></div>
+                </div>
+                <div class="bnc-label">CH1 · X</div>
+              </div>
+              <div class="bnc-jack" id="bnc-ch2">
+                <div class="bnc-body">
+                  <div class="bnc-ring"></div>
+                  <div class="bnc-core"></div>
+                </div>
+                <div class="bnc-label">CH2 · Y</div>
+              </div>
+              <div class="bnc-jack cal">
+                <div class="bnc-body">
+                  <div class="bnc-ring"></div>
+                  <div class="bnc-core cal-core"></div>
+                </div>
+                <div class="bnc-label">1 kHz CAL</div>
+                <button class="push-btn small" id="btn-cal">CAL</button>
+              </div>
+            </div>
+            <div class="source-row">
+              <div class="ctl-label">SOURCE</div>
+              <div class="switch-2way" id="sw-ch1-src" data-value="FUNC">
+                <button data-val="FUNC" class="active">FUNC</button>
+                <button data-val="AUDIO">FILE</button>
+              </div>
+              <div class="switch-2way" id="sw-ch2-src" data-value="FUNC">
+                <button data-val="FUNC" class="active">FUNC</button>
+                <button data-val="AUDIO">FILE</button>
+              </div>
+            </div>
+          </section>
+        </aside>
+      </div>
+
+      <!-- ========== AUDIO DECK / FUNCTION GENERATOR ========== -->
+      <section class="deck">
+        <div class="deck-panel func-panel">
+          <h2 class="panel-title">FUNCTION GENERATOR</h2>
+          <div class="func-row">
+            <div class="ctl-col">
+              <div class="ctl-label">WAVEFORM</div>
+              <div class="switch-4way" id="sw-func-wave" data-value="sine">
+                <button data-val="sine" class="active">SIN</button>
+                <button data-val="square">SQR</button>
+                <button data-val="triangle">TRI</button>
+                <button data-val="sawtooth">SAW</button>
+              </div>
+            </div>
+            <div class="ctl-col">
+              <div class="ctl-label">FREQUENCY</div>
+              <div class="knob" id="knob-func-freq" data-value="1000" data-min="20" data-max="20000" data-default="1000" data-label="FUNC FREQ" data-log="true"></div>
+              <div class="step-value" id="val-func-freq">1.00 kHz</div>
+            </div>
+            <div class="ctl-col">
+              <div class="ctl-label">AMPLITUDE</div>
+              <div class="knob" id="knob-func-amp" data-value="0.8" data-min="0" data-max="1" data-default="0.8" data-label="FUNC AMP"></div>
+              <div class="step-value" id="val-func-amp">0.80</div>
+            </div>
+            <div class="ctl-col">
+              <div class="ctl-label">PHASE (CH2)</div>
+              <div class="knob" id="knob-func-phase" data-value="0" data-min="0" data-max="360" data-default="0" data-label="FUNC PHASE"></div>
+              <div class="step-value" id="val-func-phase">0°</div>
+            </div>
+            <div class="ctl-col">
+              <div class="ctl-label">OUTPUT</div>
+              <button class="toggle-switch large" id="func-enable" data-on="true" aria-label="Function generator enable">
+                <span class="toggle-lever"></span>
+                <span class="toggle-led green" id="func-led"></span>
+              </button>
+              <div class="toggle-caption">ENABLE</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="deck-panel audio-panel">
+          <h2 class="panel-title">AUDIO DECK</h2>
+          <div class="drop-zone" id="drop-zone">
+            <div class="drop-inner">
+              <div class="drop-icon">♫</div>
+              <div class="drop-text">Drop MP3 / WAV / OGG here</div>
+              <button class="push-btn" id="btn-browse">Browse files…</button>
+              <input type="file" id="file-input" accept=".mp3,.wav,.ogg,.m4a,audio/*" hidden />
+            </div>
+          </div>
+          <div class="transport">
+            <div class="track-title" id="track-title">No file loaded</div>
+            <div class="transport-row">
+              <button class="push-btn icon" id="btn-play" aria-label="Play">▶</button>
+              <button class="push-btn icon" id="btn-pause" aria-label="Pause">❚❚</button>
+              <button class="push-btn icon" id="btn-stop" aria-label="Stop">■</button>
+              <input type="range" id="seek-bar" min="0" max="1000" value="0" step="1" class="seek-bar" />
+              <span class="time-display" id="time-display">0:00 / 0:00</span>
+              <button class="toggle-switch small" id="btn-mute" data-on="false" aria-label="Mute">
+                <span class="toggle-lever"></span>
+                <span class="toggle-led" id="mute-led"></span>
+              </button>
+              <div class="ctl-col volume-col">
+                <div class="ctl-label">MONITOR</div>
+                <div class="knob small" id="knob-monitor" data-value="0.5" data-min="0" data-max="1" data-default="0.5" data-label="MONITOR VOL"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <footer class="bezel-bottom">
+        <div class="footer-text">GRATICULE INSTRUMENTS  ·  PRECISION MEASUREMENT  ·  © 2024</div>
+        <div class="footer-right">RENDER: <span id="fps-counter">60</span> FPS</div>
+      </footer>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
